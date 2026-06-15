@@ -1,0 +1,11 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+COPY package*.json tsconfig.json ./
+RUN npm install --ignore-scripts
+
+VOLUME /app/src
+VOLUME /app/data
+
+CMD ["npm", "run", "start:dev"]

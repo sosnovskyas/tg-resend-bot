@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>tg-resend-bot</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f0f2f5; color: #1a1a1a; }
+
+    header { background: #1e293b; color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 10px; }
+    header strong { font-size: 16px; }
+    #header-state { font-size: 13px; color: #94a3b8; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #64748b; flex-shrink: 0; }
+    .dot.running { background: #22c55e; }
+    .dot.error { background: #ef4444; }
+
+    nav { background: #fff; border-bottom: 1px solid #e2e8f0; display: flex; padding: 0 16px; }
+    nav button { padding: 12px 16px; border: none; background: none; cursor: pointer; font-size: 14px; color: #64748b; border-bottom: 2px solid transparent; transition: color .15s; }
+    nav button:hover { color: #1e293b; }
+    nav button.active { color: #1e293b; border-bottom-color: #3b82f6; font-weight: 600; }
+
+    .page { display: none; padding: 24px; max-width: 680px; }
+    .page.active { display: block; }
+
+    .card { background: #fff; border-radius: 10px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .card h3 { font-size: 15px; margin-bottom: 16px; color: #1e293b; }
+
+    .row { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; }
+    .row:last-child { border-bottom: none; }
+    .row-label { color: #64748b; }
+
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+    .badge-running { background: #dcfce7; color: #15803d; }
+    .badge-stopped { background: #fee2e2; color: #b91c1c; }
+    .badge-starting { background: #fef9c3; color: #92400e; }
+    .badge-error { background: #fee2e2; color: #b91c1c; }
+
+    label { display: block; font-size: 13px; font-weight: 500; color: #374151; margin-bottom: 6px; }
+    input[type=text], input[type=tel], input[type=password], textarea {
+      width: 100%; padding: 9px 12px; border: 1px solid #d1d5db; border-radius: 7px;
+      font-size: 14px; outline: none; transition: border-color .15s;
+    }
+    input:focus, textarea:focus { border-color: #3b82f6; }
+    textarea { height: 80px; resize: vertical; }
+    .toggle-row { display: flex; align-items: center; gap: 10px; font-size: 14px; margin-top: 12px; }
+    input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; }
+
+    .btn { padding: 9px 18px; border-radius: 7px; border: none; cursor: pointer; font-size: 14px; font-weight: 500; transition: opacity .15s; }
+    .btn:hover { opacity: .85; }
+    .btn-primary { background: #3b82f6; color: #fff; }
+    .btn-green { background: #22c55e; color: #fff; }
+    .btn-red { background: #ef4444; color: #fff; }
+    .btn-sm { padding: 6px 14px; font-size: 13px; }
+
+    .msg { font-size: 13px; margin-top: 8px; min-height: 18px; }
+    .msg.ok { color: #15803d; }
+    .msg.err { color: #b91c1c; }
+
+    .mt { margin-top: 12px; }
+    .hint { font-size: 12px; color: #94a3b8; margin-top: 5px; }
+
+    .ch-row { display: flex; gap: 8px; margin-bottom: 6px; }
+    .ch-row input { flex: 1; }
+    .ch-row button { padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 7px; background: #fff; cursor: pointer; color: #94a3b8; font-size: 16px; line-height: 1; }
+    .ch-row button:hover { color: #ef4444; border-color: #fca5a5; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; padding: 8px 12px; background: #f8fafc; color: #64748b; font-weight: 500; font-size: 12px; border-bottom: 1px solid #e2e8f0; }
+    td { padding: 9px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: top; word-break: break-word; }
+    tr:last-child td { border-bottom: none; }
+    .no-data { text-align: center; padding: 32px; color: #94a3b8; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="dot" id="dot"></div>
+  <strong>tg-resend-bot</strong>
+  <span id="header-state">загрузка...</span>
+</header>
+
+<nav>
+  <button class="active" onclick="tab('status')">Статус</button>
+  <button onclick="tab('login')">Логин</button>
+  <button onclick="tab('settings')">Настройки</button>
+  <button onclick="tab('logs')">Лог</button>
+</nav>
+
+<!-- STATUS -->
+<div class="page active" id="page-status">
+  <div class="card">
+    <h3>Состояние бота</h3>
+    <div id="status-rows">...</div>
+    <div class="mt" id="bot-btn"></div>
+  </div>
+</div>
+
+<!-- LOGIN -->
+<div class="page" id="page-login">
+  <div class="card" id="step-phone">
+    <h3>Вход в Telegram</h3>
+    <label>Номер телефона</label>
+    <input type="tel" id="phone" placeholder="+79001234567">
+    <div class="mt"><button class="btn btn-primary" onclick="sendCode()">Получить код</button></div>
+    <div class="msg err" id="err-phone"></div>
+  </div>
+  <div class="card" id="step-code" style="display:none">
+    <h3>Код подтверждения</h3>
+    <label>Код из Telegram / SMS</label>
+    <input type="text" id="code" placeholder="12345" maxlength="6" autocomplete="one-time-code">
+    <div class="mt"><button class="btn btn-primary" onclick="verifyCode()">Подтвердить</button></div>
+    <div class="msg err" id="err-code"></div>
+  </div>
+  <div class="card" id="step-2fa" style="display:none">
+    <h3>Двухфакторная аутентификация</h3>
+    <label>Пароль 2FA</label>
+    <input type="password" id="twofa">
+    <div class="mt"><button class="btn btn-primary" onclick="verify2FA()">Войти</button></div>
+    <div class="msg err" id="err-2fa"></div>
+  </div>
+  <div class="card" id="step-done" style="display:none">
+    <div class="msg ok">✓ Вы успешно вошли. Бот запускается...</div>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div class="page" id="page-settings">
+  <div class="card">
+    <h3>Каналы</h3>
+    <label>Каналы-источники</label>
+    <div id="src-list"></div>
+    <button class="btn btn-primary btn-sm" style="margin-top:8px" onclick="addSourceChannel()">+ Добавить канал</button>
+    <div class="hint" style="margin-top:6px;margin-bottom:16px">Username (@channel) или числовой ID (-100123456789)</div>
+    <label>Канал-назначение</label>
+    <input type="text" id="dst-ch" placeholder="@mychannel или -100987654321">
+  </div>
+  <div class="card">
+    <h3>Фильтры</h3>
+    <label>Ключевые слова</label>
+    <textarea id="kw" placeholder="биткоин, новости, срочно"></textarea>
+    <div class="hint">Через запятую. Пусто — пересылать всё.</div>
+    <div class="toggle-row">
+      <input type="checkbox" id="fwd-img">
+      <label for="fwd-img" style="margin:0">Пересылать изображения</label>
+    </div>
+  </div>
+  <div class="card" style="padding:16px 20px">
+    <button class="btn btn-primary btn-sm" onclick="saveSettings()">Сохранить</button>
+    <div class="msg" id="settings-msg"></div>
+  </div>
+</div>
+
+<!-- LOGS -->
+<div class="page" id="page-logs">
+  <div class="card">
+    <h3>Пересланные сообщения</h3>
+    <table>
+      <thead><tr><th>ID</th><th>Текст</th><th>Время</th></tr></thead>
+      <tbody id="logs-body"></tbody>
+    </table>
+    <div id="logs-empty" class="no-data" style="display:none">Пересланных сообщений нет</div>
+  </div>
+</div>
+
+<script>
+let activeTab = 'status';
+
+function tab(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  const idx = ['status','login','settings','logs'].indexOf(name);
+  document.querySelectorAll('nav button')[idx].classList.add('active');
+  activeTab = name;
+  if (name === 'logs') loadLogs();
+  if (name === 'settings') loadSettings();
+}
+
+// ── Status ─────────────────────────────────────────────
+async function loadStatus() {
+  try {
+    const s = await api('GET', '/api/status');
+    const dot = document.getElementById('dot');
+    dot.className = 'dot ' + (s.state === 'running' ? 'running' : s.state === 'error' ? 'error' : '');
+    document.getElementById('header-state').textContent = s.state;
+
+    document.getElementById('status-rows').innerHTML = `
+      <div class="row"><span class="row-label">Статус</span><span class="badge badge-${s.state}">${s.state}</span></div>
+      <div class="row"><span class="row-label">Источники</span><span>${s.sourceChannels?.length ? s.sourceChannels.join(', ') : '—'}</span></div>
+      <div class="row"><span class="row-label">Назначение</span><span>${s.destChannel || '—'}</span></div>
+      <div class="row"><span class="row-label">Сессия</span><span>${s.sessionSet ? '✓ есть' : '✗ нет'}</span></div>
+      ${s.startedAt ? `<div class="row"><span class="row-label">Запущен</span><span>${new Date(s.startedAt).toLocaleString('ru')}</span></div>` : ''}
+      ${s.errorMessage ? `<div class="row" style="color:#b91c1c">${s.errorMessage}</div>` : ''}
+    `;
+
+    const btn = document.getElementById('bot-btn');
+    if (!s.sessionSet) {
+      btn.innerHTML = '<span style="font-size:13px;color:#94a3b8">Сначала выполните вход во вкладке «Логин»</span>';
+    } else if (s.state === 'running') {
+      btn.innerHTML = '<button class="btn btn-red btn-sm" onclick="botAction(\'stop\')">Остановить</button>';
+    } else {
+      btn.innerHTML = '<button class="btn btn-green btn-sm" onclick="botAction(\'start\')">Запустить</button>';
+    }
+  } catch {}
+}
+
+async function botAction(action) {
+  await api('POST', '/api/bot/' + action);
+  loadStatus();
+}
+
+// ── Login ──────────────────────────────────────────────
+async function sendCode() {
+  const phone = document.getElementById('phone').value.trim();
+  const err = document.getElementById('err-phone');
+  err.textContent = '';
+  try {
+    await api('POST', '/api/login/send-code', { phoneNumber: phone });
+    show('step-phone', false); show('step-code', true);
+  } catch (e) { err.textContent = e.message; }
+}
+
+async function verifyCode() {
+  const code = document.getElementById('code').value.trim();
+  const err = document.getElementById('err-code');
+  err.textContent = '';
+  try {
+    const r = await api('POST', '/api/login/verify-code', { code });
+    if (r.requires2FA) { show('step-code', false); show('step-2fa', true); }
+    else loginDone();
+  } catch (e) { err.textContent = e.message; }
+}
+
+async function verify2FA() {
+  const pw = document.getElementById('twofa').value;
+  const err = document.getElementById('err-2fa');
+  err.textContent = '';
+  try {
+    await api('POST', '/api/login/verify-2fa', { password: pw });
+    loginDone();
+  } catch (e) { err.textContent = e.message; }
+}
+
+function loginDone() {
+  ['step-phone','step-code','step-2fa'].forEach(id => show(id, false));
+  show('step-done', true);
+  setTimeout(() => { tab('status'); loadStatus(); }, 1500);
+}
+
+function show(id, visible) {
+  document.getElementById(id).style.display = visible ? 'block' : 'none';
+}
+
+// ── Settings ───────────────────────────────────────────
+function renderSourceChannels(channels) {
+  const list = document.getElementById('src-list');
+  list.innerHTML = '';
+  const items = channels.length ? channels : [''];
+  items.forEach((ch, i) => {
+    const row = document.createElement('div');
+    row.className = 'ch-row';
+    row.innerHTML = `
+      <input type="text" value="${esc(ch)}" placeholder="@channel или -100123456789">
+      <button onclick="removeSourceChannel(${i})" title="Удалить">×</button>
+    `;
+    list.appendChild(row);
+  });
+}
+
+function addSourceChannel() {
+  const inputs = document.querySelectorAll('#src-list input');
+  const channels = [...inputs].map(i => i.value.trim());
+  renderSourceChannels([...channels, '']);
+  (document.querySelectorAll('#src-list input') as NodeListOf<HTMLInputElement>)[channels.length].focus();
+}
+
+function removeSourceChannel(idx) {
+  const inputs = document.querySelectorAll('#src-list input');
+  const channels = [...inputs].map(i => i.value.trim()).filter((_, i) => i !== idx);
+  renderSourceChannels(channels.length ? channels : ['']);
+}
+
+async function loadSettings() {
+  const s = await api('GET', '/api/settings');
+  renderSourceChannels(s.sourceChannels || []);
+  document.getElementById('dst-ch').value = s.destChannel || '';
+  document.getElementById('kw').value = s.keywords.join(', ');
+  document.getElementById('fwd-img').checked = s.forwardImages;
+}
+
+async function saveSettings() {
+  const sourceChannels = [...document.querySelectorAll('#src-list input')]
+    .map(i => i.value.trim()).filter(Boolean);
+  const destChannel = document.getElementById('dst-ch').value.trim();
+  const keywords = document.getElementById('kw').value
+    .split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
+  const forwardImages = document.getElementById('fwd-img').checked;
+  const msg = document.getElementById('settings-msg');
+  try {
+    await api('PATCH', '/api/settings', { sourceChannels, destChannel, keywords, forwardImages });
+    msg.className = 'msg ok'; msg.textContent = '✓ Сохранено';
+    loadStatus();
+  } catch {
+    msg.className = 'msg err'; msg.textContent = 'Ошибка сохранения';
+  }
+  setTimeout(() => msg.textContent = '', 3000);
+}
+
+// ── Logs ───────────────────────────────────────────────
+async function loadLogs() {
+  const rows = await api('GET', '/api/logs');
+  const tbody = document.getElementById('logs-body');
+  const empty = document.getElementById('logs-empty');
+  if (!rows.length) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td>${r.msg_id}</td>
+      <td>${r.text ? esc(r.text.slice(0, 120)) : '<em style="color:#94a3b8">медиа</em>'}</td>
+      <td style="white-space:nowrap;color:#64748b">${new Date(r.forwarded_at).toLocaleString('ru')}</td>
+    </tr>
+  `).join('');
+}
+
+// ── Helpers ────────────────────────────────────────────
+async function api(method, url, body) {
+  const res = await fetch(url, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || 'Ошибка запроса');
+  return data;
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+loadStatus();
+setInterval(() => {
+  loadStatus();
+  if (activeTab === 'logs') loadLogs();
+}, 5000);
+</script>
+</body>
+</html>

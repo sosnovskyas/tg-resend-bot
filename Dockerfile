@@ -2,11 +2,13 @@ FROM node:20-alpine
 
 WORKDIR /app
 
-COPY package*.json ./
-RUN npm ci --omit=dev
+COPY package*.json tsconfig.json ./
+RUN npm install --ignore-scripts
 
 COPY src ./src
 
+RUN npm run build
+
 VOLUME /app/data
 
-CMD ["node", "src/index.js"]
+CMD ["node", "dist/main.js"]

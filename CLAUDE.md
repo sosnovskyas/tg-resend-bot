@@ -42,12 +42,17 @@ FORWARD_IMAGES=true  # whether to forward photo/image messages
 
 ## Running
 
+**Production (Docker):**
 ```bash
-npm install
-node src/index.js   # first run triggers interactive login; saves SESSION string to console
+docker compose up -d
+docker compose logs -f   # watch logs
 ```
 
-Copy the printed `SESSION` string into `.env` — subsequent runs start without re-login.
+**Development (with hot-reload):**
+```bash
+docker compose -f docker-compose.dev.yml up
+```
+Files in `src/` are mounted as volumes and watched by nodemon — changes auto-reload without rebuilding the image.
 
 ## Key GramJS patterns used
 
